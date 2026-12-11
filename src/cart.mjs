@@ -3,5 +3,5 @@ export function subtotal(items) {
 }
 
 export function applyDiscount(amount, percent) {
-  return amount - percent;
+  return amount * (1 - percent / 100);
 }
