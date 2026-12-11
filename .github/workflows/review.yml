@@ -1,0 +1,23 @@
+name: fixture-review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions: { contents: read, pull-requests: write }
+concurrency: { group: "review-${{ github.event.pull_request.number }}", cancel-in-progress: true }
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - id: tests
+        run: npm test > test.log 2>&1 || echo failed=true >> "$GITHUB_OUTPUT"
+      - env: { GH_TOKEN: "${{ github.token }}", PR: "${{ github.event.pull_request.number }}", HEAD: "${{ github.event.pull_request.head.sha }}" }
+        run: |
+          if [ "${{ steps.tests.outputs.failed }}" = true ]; then
+            { echo "Fixture review of $HEAD: changes requested."; echo; echo '`npm test` fails on this head; fix the behavior the failing test describes:'; echo '```'; grep -E "not ok|expected|actual|Error" test.log | head -20; echo '```'; } > body.md
+            gh pr review "$PR" --request-changes --body-file body.md
+          else
+            gh pr review "$PR" --approve --body "Fixture review of $HEAD: tests pass, approved."
+          fi
